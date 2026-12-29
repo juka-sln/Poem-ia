@@ -1,9 +1,13 @@
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from pathlib import Path
 from pydantic import BaseModel, Field
 from transformers import pipeline
 import ctypes
 import gc
+import hashlib
 import os
 import threading
 import torch
@@ -89,3 +93,30 @@ def generate(req: PromptRequest):
 @app.get("/health")
 def health():
     return {"status": "ok"}
+
+def _version_des_fichiers():
+    """Change a chaque modification, pour que le navigateur recharge les fichiers."""
+    contenu = b"".join((STATIC_DIR / nom).read_bytes() for nom in ("app.js", "animations.js", "styles.css"))
+    return hashlib.sha256(contenu).hexdigest()[:12]
+
+
+def _lire_page(nom):
+    page = (STATIC_DIR / nom).read_text(encoding="utf-8")
+    return page.replace("__VERSION__", _version_des_fichiers())
+
+
+STATIC_DIR = Path(__file__).parent / "static"
+INDEX_HTML = _lire_page("index.html")
+NOT_FOUND_HTML = _lire_page("404.html")
+
+app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
+@app.get("/", response_class=HTMLResponse)
+def index():
+    return HTMLResponse(INDEX_HTML, headers={"Cache-Control": "no-cache"})
+
+@app.exception_handler(404)
+def introuvable(request: Request, exc: HTTPException):
+    if "text/html" in request.headers.get("accept", ""):
+        return HTMLResponse(NOT_FOUND_HTML, status_code=404)
+    return JSONResponse({"detail": exc.detail}, status_code=404)
