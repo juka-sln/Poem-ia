@@ -64,6 +64,40 @@
       <a class="bouton" href="#ecrire" lang="en">Start<svg class="icone" aria-hidden="true"><use href="#i-fleche"/></svg></a>
     </div>
   </section>
+
+  <section class="ecran" id="ecran-ecrire" hidden>
+    <form id="ecriture" novalidate>
+      <div class="contenu atelier">
+        <div class="saisie">
+          <h1 tabindex="-1">Écrire un poème</h1>
+          <div class="ligne-label">
+            <label for="debut">Début du poème</label>
+            <button class="lien" type="button" id="idee"><svg class="icone" aria-hidden="true"><use href="#i-de"/></svg>Au hasard</button>
+          </div>
+          <textarea id="debut" rows="3" maxlength="500" aria-describedby="erreur-debut compteur" placeholder="Quelques mots, ou un vers entier">La mer au petit matin</textarea>
+          <p class="compteur" id="compteur" hidden></p>
+          <p class="erreur-champ" id="erreur-debut" role="alert" hidden>Écrivez au moins un mot pour commencer.</p>
+          <fieldset class="longueurs">
+            <legend>Longueur</legend>
+            <label><input type="radio" name="longueur" value="40" checked><span><svg class="icone" aria-hidden="true"><use href="#i-court"/></svg>Court</span></label>
+            <label><input type="radio" name="longueur" value="70"><span><svg class="icone" aria-hidden="true"><use href="#i-moyen"/></svg>Moyen</span></label>
+            <label><input type="radio" name="longueur" value="150"><span><svg class="icone" aria-hidden="true"><use href="#i-long"/></svg>Long</span></label>
+          </fieldset>
+          <p class="aide">Plus le poème est long, plus Poemia risque de glisser vers l’anglais.</p>
+        </div>
+        <div class="feuille" id="feuille" data-etat="vide" aria-busy="false">
+          <div class="ligne-etat"><svg class="icone" aria-hidden="true"><use href="#i-alerte"/></svg><p class="etat" id="etat" role="status">Votre poème s’écrira ici.</p></div>
+          <div class="squelette" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+          <p class="poeme" id="poeme" hidden></p>
+          <button class="bouton-contour" type="button" id="copier" hidden><svg class="icone" aria-hidden="true"><use href="#i-copier"/></svg><span id="copier-texte">Copier le poème</span></button>
+        </div>
+      </div>
+      <div class="actions">
+        <button class="bouton" type="submit" id="generer"><span class="roue" aria-hidden="true"></span><svg class="icone" aria-hidden="true"><use href="#i-envoi"/></svg><span id="generer-texte">Envoyer</span></button>
+        <button class="bouton-discret" type="button" id="annuler" hidden><svg class="icone" aria-hidden="true"><use href="#i-fermer"/></svg>Annuler</button>
+      </div>
+    </form>
+  </section>
 </main>
 
 <noscript><p class="sans-script">Poemia a besoin de JavaScript pour fonctionner. Activez-le dans votre navigateur, puis rechargez la page.</p></noscript>
