@@ -1,0 +1,153 @@
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-cd-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Tests API + chargement du modele
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+          cache: pip
+
+      - name: Cache du modele Hugging Face
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hf-LeVraiRon-POMY-v1
+
+      - name: Installation des dependances
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: Garde-fou -- aucun paquet CUDA ne doit etre installe
+        run: |
+          if pip list --format=freeze | grep -i '^nvidia-'; then
+            echo "::error::Des paquets nvidia-* sont installes : torch n'est pas en version CPU."
+            exit 1
+          fi
+          python -c "import torch; print('torch', torch.__version__)"
+          echo "OK : aucune dependance CUDA."
+
+      - name: Tests
+        run: pytest -v tests/
+
+      - name: Decomposition de l'empreinte memoire
+        run: python scripts/empreinte.py
+
+  image:
+    name: Image Docker (port dynamique + generation)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build de l'image
+        run: docker build -t poemia:ci .
+
+      # Le port n'est pas fixe dans le CMD : on verifie que la forme shell
+      # interpole bien la variable, comme le fera HF Spaces avec app_port.
+      - name: Demarrage sur un port dynamique
+        run: |
+          docker run -d --name poemia \
+            -e PORT=10000 -p 10000:10000 \
+            poemia:ci
+
+      - name: Attente de l'ouverture du port
+        run: |
+          for i in $(seq 1 72); do
+            if curl -sf --max-time 5 http://localhost:10000/health > /dev/null; then
+              echo "Service en ligne apres ${i} tentatives."
+              exit 0
+            fi
+            if [ "$(docker inspect -f '{{.State.Running}}' poemia)" != "true" ]; then
+              echo "::error::Le conteneur s'est arrete (code $(docker inspect -f '{{.State.ExitCode}}' poemia))."
+              docker logs poemia
+              exit 1
+            fi
+            sleep 5
+          done
+          echo "::error::Aucun port ouvert apres 6 minutes."
+          docker logs poemia
+          exit 1
+
+      - name: Test de generation
+        run: |
+          set -o pipefail
+          curl -sf --max-time 180 -X POST http://localhost:10000/generate \
+            -H 'Content-Type: application/json' \
+            -d '{"prompt":"La mer au petit matin","max_new_tokens":70}' \
+            | tee /dev/stderr | grep -q generated_text
+
+      - name: Logs du conteneur
+        if: always()
+        run: docker logs poemia || true
+
+  deploy:
+    name: Deploiement Hugging Face Space
+    needs: [tests, image]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Pousser vers le Space
+        id: push
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_SPACE: ${{ vars.HF_SPACE || 'teamya/Poemia' }}
+        run: |
+          if [ -z "$HF_TOKEN" ]; then
+            echo "::warning::Secret HF_TOKEN absent : deploiement ignore. Voir le README."
+            echo "pousse=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git config user.email "ci@github"
+          git config user.name "GitHub Actions"
+          # Le token passe par un en-tete et non par l'URL, pour qu'il
+          # n'apparaisse jamais dans un message d'erreur de git.
+          entete=$(printf 'user:%s' "$HF_TOKEN" | base64 -w0)
+          git -c http.extraheader="Authorization: Basic ${entete}" \
+              push --force "https://huggingface.co/spaces/${HF_SPACE}" HEAD:main
+          echo "pousse=true" >> "$GITHUB_OUTPUT"
+          echo "Pousse vers https://huggingface.co/spaces/${HF_SPACE}"
+
+      - name: Attente du build du Space
+        if: steps.push.outputs.pousse == 'true'
+        env:
+          HF_SPACE: ${{ vars.HF_SPACE || 'teamya/Poemia' }}
+        run: |
+          for i in $(seq 1 60); do
+            etat=$(curl -s --max-time 20 "https://huggingface.co/api/spaces/${HF_SPACE}" \
+                   | python3 -c "import json,sys; print(json.load(sys.stdin).get('runtime',{}).get('stage','INCONNU'))" 2>/dev/null || echo INCONNU)
+            echo "tentative ${i}/60 -> ${etat}"
+            case "$etat" in
+              RUNNING)
+                echo "Space en ligne : https://huggingface.co/spaces/${HF_SPACE}"
+                exit 0 ;;
+              BUILD_ERROR|RUNTIME_ERROR|CONFIG_ERROR)
+                echo "::error::Le Space est en erreur (${etat})."
+                exit 1 ;;
+            esac
+            sleep 20
+          done
+          echo "::error::Le Space n'a pas atteint l'etat RUNNING dans le delai imparti."
+          exit 1
