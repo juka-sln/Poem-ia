@@ -1,9 +1,11 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
 from transformers import pipeline
 import ctypes
 import gc
 import os
+import threading
 import torch
 
 # Le tier CPU Basic de HF Spaces offre 2 vCPU. La RAM n'etant plus la
@@ -49,6 +51,40 @@ def _rendre_memoire():
 
 
 _rendre_memoire()
+
+MAX_PROMPT_CHARS = 500
+MAX_NEW_TOKENS = 300
+QUEUE_TIMEOUT_SECONDS = 45
+
+# Une generation occupe deja tous les threads alloues : les executer en
+# parallele ralentirait tout le monde et multiplierait la memoire utilisee.
+_generation_slot = threading.Semaphore(1)
+
+class PromptRequest(BaseModel):
+    prompt: str = Field(min_length=1, max_length=MAX_PROMPT_CHARS)
+    max_new_tokens: int = Field(default=70, ge=1, le=MAX_NEW_TOKENS)
+
+@app.post("/generate")
+def generate(req: PromptRequest):
+    if not _generation_slot.acquire(timeout=QUEUE_TIMEOUT_SECONDS):
+        raise HTTPException(status_code=503, detail="Service occupe, reessayez dans un instant.")
+    try:
+        # inference_mode evite toute comptabilite autograd et les buffers associes.
+        with torch.inference_mode():
+            result = generator(
+                req.prompt,
+                max_new_tokens=req.max_new_tokens,
+                do_sample=True,
+                temperature=0.75,
+                top_p=0.9,
+                top_k=50,
+                repetition_penalty=1.4,
+                no_repeat_ngram_size=3,
+                num_return_sequences=1,
+            )
+    finally:
+        _generation_slot.release()
+    return {"generated_text": result[0]["generated_text"]}
 
 @app.get("/health")
 def health():
