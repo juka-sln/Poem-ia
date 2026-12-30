@@ -129,7 +129,9 @@ Le workflow `.github/workflows/ci-cd.yml` se declenche sur `push` et
 
 ### Configuration requise
 
-Trois secrets GitHub : **Settings → Secrets and variables → Actions**.
+Trois secrets dans l'environnement GitHub `production`, reserve a la branche
+`main` : **Settings → Environments → production**. Ne pas les mettre dans les
+secrets du depot : toute branche pourrait les lire.
 
 | Secret | Contenu |
 |---|---|
@@ -140,6 +142,10 @@ Trois secrets GitHub : **Settings → Secrets and variables → Actions**.
 Cote serveur, la cle est limitee a une seule commande (`command=` et `restrict`
 dans `authorized_keys`) : elle ne peut que deployer un commit deja dans `main`.
 `docker-compose.yml` et `deploy/deploy.sh` ne sont pas mis a jour par la CI.
+
+Cote GitHub, seul un administrateur du depot peut fusionner dans `main`, une fois
+les tests reussis. Les autres participants passent par une pull request vers
+`develop`.
 
 Sans ces secrets, la CI reste verte et le job `deploy` emet un avertissement.
 
