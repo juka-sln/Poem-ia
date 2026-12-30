@@ -69,3 +69,105 @@ h1.grand { font-size: clamp(2.5rem, 1.3rem + 5.4vw, 6.5rem); line-height: 1.02; 
 h2 { font-family: var(--litteraire); font-size: 1.75rem; font-weight: 400; margin-top: 1rem; }
 a { color: inherit; text-underline-offset: .2em; }
 :focus-visible { outline: 3px solid var(--encre); outline-offset: 3px; border-radius: 4px; }
+
+/* Hauteur de la mer. Elle porte les boutons : jamais moins que leur zone.
+   La valeur est posee sur le corps pour la mer, et sur l'ecran pour son contenu :
+   l'ecran qui s'efface garde ainsi sa mise en page pendant que la mer descend. */
+body, .ecran { --maree: 7.5rem; }
+body[data-ecran="bienvenue"], #ecran-bienvenue { --maree: clamp(14rem, 44svh, 29rem); }
+
+.mer {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  transform: translateY(calc(100svh - var(--maree)));
+  transition: transform 1s var(--glisse);
+  will-change: transform;
+  pointer-events: none;
+}
+.mer::before { content: ""; position: absolute; inset: 11rem 0 -24rem; background: var(--mer); }
+body[data-ecran="introuvable"] .mer::before { top: 0; }
+.vagues {
+  position: absolute;
+  left: 50%;
+  width: max(100%, 62rem);
+  height: 16.25rem;
+  margin-left: calc(max(100%, 62rem) / -2);
+  overflow: visible;
+  will-change: transform;
+}
+.eau { fill: var(--mer); }
+.vers { transition: opacity .6s ease; }
+.vers text { fill: var(--vers); font-family: var(--litteraire); }
+/* Les vers grandissent en approchant du rivage, comme une perspective. */
+.vers-1 text { font-size: 21px; }
+.vers-2 text { font-size: 35px; }
+.vers-3 text { font-size: 62px; }
+
+body:not([data-ecran="bienvenue"]) .vers { opacity: 0; }
+
+.planche { position: absolute; width: 0; height: 0; }
+.icone {
+  flex: none;
+  width: 1.25em;
+  height: 1.25em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.avion { position: fixed; z-index: 5; width: 1.35rem; height: 1.35rem; color: var(--cire); pointer-events: none; }
+.marque .icone { width: 1em; height: 1em; }
+
+.entete {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 2;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: 4.5rem;
+  padding: env(safe-area-inset-top) var(--marge) 0;
+  transition: opacity .4s ease;
+}
+body[data-ecran="bienvenue"] .entete { opacity: 0; visibility: hidden; }
+.entete a { display: inline-flex; align-items: center; gap: .45rem; min-height: 2.75rem; }
+.entete nav { display: flex; gap: 1.5rem; }
+.marque { font-family: var(--litteraire); font-size: 1.75rem; text-decoration: none; }
+body[data-ecran="a-propos"] .lien-apropos { display: none; }
+
+/* Evite de voir l'ecran une premiere fois avant son animation d'entree. */
+body[data-chargement] .ecran { visibility: hidden; }
+/* Le fondu porte sur les deux blocs, pas sur l'ecran : une opacite sur l'ecran
+   ferait passer les boutons sous la mer le temps de la transition. */
+.sortant .contenu, .sortant .actions { opacity: 0; transition: opacity .2s ease; }
+@keyframes paraitre { from { opacity: 0; } }
+
+.contenu {
+  height: calc(100svh - var(--maree));
+  padding: 5rem var(--marge) 1.5rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1.1rem;
+  overflow-y: auto;
+}
+/* Centre le contenu sans rendre son debut inaccessible quand il deborde. */
+.contenu:not(.atelier, .texte) { justify-content: flex-start; }
+.contenu:not(.atelier, .texte)::before, .contenu:not(.atelier, .texte)::after { content: ""; margin: auto; }
+
+.chapeau { max-width: 52ch; font-size: 1.1875rem; color: var(--encre-douce); text-wrap: pretty; }
+.poeme strong { font-weight: 400; text-decoration: underline; text-decoration-color: var(--trait); text-decoration-thickness: .06em; text-underline-offset: .18em; }
+
+.actions {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  padding: 0 var(--marge) calc(1.5rem + env(safe-area-inset-bottom));
+  color: var(--sur-mer);
+}
+.actions :focus-visible { outline-color: var(--sur-mer); }
