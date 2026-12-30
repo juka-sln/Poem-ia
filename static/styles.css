@@ -1,0 +1,318 @@
+@font-face {
+  font-family: "Archivo";
+  src: url("fonts/archivo.woff2") format("woff2");
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Oblata Display";
+  src: url("fonts/oblata-display.otf") format("opentype");
+  font-weight: 400;
+  font-display: swap;
+}
+
+:root {
+  --litteraire: "Oblata Display", Georgia, serif;
+  color-scheme: light dark;
+  --ciel: #dde8ec;
+  --papier: #f5f9fa;
+  --encre: #0c3340;
+  --encre-douce: #3b606c;
+  --trait: #5f818d;
+  --mer: #12495a;
+  --vers: #6fa3b2;
+  --sur-mer: #eef6f8;
+  --cire: #ffc629;
+  --sur-cire: #0c2a34;
+  --erreur: #9c1f1f;
+  --marge: clamp(1.25rem, 6vw, 6rem);
+  --glisse: cubic-bezier(.45, .05, .15, 1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ciel: #071c24;
+    --papier: #0e2b36;
+    --encre: #e0ecef;
+    --encre-douce: #9fbcc5;
+    --trait: #55798a;
+    --mer: #11465a;
+    --vers: #5f94a5;
+    --erreur: #ffb4a8;
+  }
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  min-height: 100svh;
+  background: var(--ciel);
+  color: var(--encre);
+  font: 400 1.0625rem/1.55 "Archivo", system-ui, sans-serif;
+  overflow-x: hidden;
+}
+
+h1, h2, p { margin: 0; }
+h1 {
+  font-family: var(--litteraire);
+  font-size: clamp(2.1rem, 1.5rem + 2.6vw, 3.5rem);
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: -.01em;
+  text-wrap: balance;
+}
+h1:focus { outline: none; }
+h1.grand { font-size: clamp(2.5rem, 1.3rem + 5.4vw, 6.5rem); line-height: 1.02; letter-spacing: -.02em; }
+h2 { font-family: var(--litteraire); font-size: 1.75rem; font-weight: 400; margin-top: 1rem; }
+a { color: inherit; text-underline-offset: .2em; }
+:focus-visible { outline: 3px solid var(--encre); outline-offset: 3px; border-radius: 4px; }
+
+/* Hauteur de la mer. Elle porte les boutons : jamais moins que leur zone.
+   La valeur est posee sur le corps pour la mer, et sur l'ecran pour son contenu :
+   l'ecran qui s'efface garde ainsi sa mise en page pendant que la mer descend. */
+body, .ecran { --maree: 7.5rem; }
+body[data-ecran="bienvenue"], #ecran-bienvenue { --maree: clamp(14rem, 44svh, 29rem); }
+
+.mer {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  transform: translateY(calc(100svh - var(--maree)));
+  transition: transform 1s var(--glisse);
+  will-change: transform;
+  pointer-events: none;
+}
+.mer::before { content: ""; position: absolute; inset: 11rem 0 -24rem; background: var(--mer); }
+body[data-ecran="introuvable"] .mer::before { top: 0; }
+.vagues {
+  position: absolute;
+  left: 50%;
+  width: max(100%, 62rem);
+  height: 16.25rem;
+  margin-left: calc(max(100%, 62rem) / -2);
+  overflow: visible;
+  will-change: transform;
+}
+.eau { fill: var(--mer); }
+.vers { transition: opacity .6s ease; }
+.vers text { fill: var(--vers); font-family: var(--litteraire); }
+/* Les vers grandissent en approchant du rivage, comme une perspective. */
+.vers-1 text { font-size: 21px; }
+.vers-2 text { font-size: 35px; }
+.vers-3 text { font-size: 62px; }
+
+body:not([data-ecran="bienvenue"]) .vers { opacity: 0; }
+
+.planche { position: absolute; width: 0; height: 0; }
+.icone {
+  flex: none;
+  width: 1.25em;
+  height: 1.25em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.avion { position: fixed; z-index: 5; width: 1.35rem; height: 1.35rem; color: var(--cire); pointer-events: none; }
+.marque .icone { width: 1em; height: 1em; }
+
+.entete {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 2;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: 4.5rem;
+  padding: env(safe-area-inset-top) var(--marge) 0;
+  transition: opacity .4s ease;
+}
+body[data-ecran="bienvenue"] .entete { opacity: 0; visibility: hidden; }
+.entete a { display: inline-flex; align-items: center; gap: .45rem; min-height: 2.75rem; }
+.entete nav { display: flex; gap: 1.5rem; }
+.marque { font-family: var(--litteraire); font-size: 1.75rem; text-decoration: none; }
+body[data-ecran="a-propos"] .lien-apropos { display: none; }
+
+/* Evite de voir l'ecran une premiere fois avant son animation d'entree. */
+body[data-chargement] .ecran { visibility: hidden; }
+/* Le fondu porte sur les deux blocs, pas sur l'ecran : une opacite sur l'ecran
+   ferait passer les boutons sous la mer le temps de la transition. */
+.sortant .contenu, .sortant .actions { opacity: 0; transition: opacity .2s ease; }
+@keyframes paraitre { from { opacity: 0; } }
+
+.contenu {
+  height: calc(100svh - var(--maree));
+  padding: 5rem var(--marge) 1.5rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1.1rem;
+  overflow-y: auto;
+}
+/* Centre le contenu sans rendre son debut inaccessible quand il deborde. */
+.contenu:not(.atelier, .texte) { justify-content: flex-start; }
+.contenu:not(.atelier, .texte)::before, .contenu:not(.atelier, .texte)::after { content: ""; margin: auto; }
+
+.chapeau { max-width: 52ch; font-size: 1.1875rem; color: var(--encre-douce); text-wrap: pretty; }
+.poeme strong { font-weight: 400; text-decoration: underline; text-decoration-color: var(--trait); text-decoration-thickness: .06em; text-underline-offset: .18em; }
+
+.actions {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  padding: 0 var(--marge) calc(1.5rem + env(safe-area-inset-bottom));
+  color: var(--sur-mer);
+}
+.actions :focus-visible { outline-color: var(--sur-mer); }
+
+.bouton, .bouton-discret, .bouton-contour {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .6rem;
+  min-height: 3.25rem;
+  padding: 0 1.6rem;
+  border: 0;
+  border-radius: .75rem;
+  font: inherit;
+  font-weight: 650;
+  text-decoration: none;
+  flex: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform .15s ease-out, background-color .25s ease, border-color .25s ease;
+}
+.bouton:active, .bouton-discret:active, .bouton-contour:active { transform: scale(.97); }
+.bouton { background: var(--cire); color: var(--sur-cire); min-width: 11rem; }
+#annuler { animation: paraitre .3s ease; }
+
+/* Chargement : roue dans le bouton, et lignes a la place du futur poeme. */
+.roue {
+  display: none;
+  width: 1.15rem;
+  height: 1.15rem;
+  border: 2.5px solid rgb(12 42 52 / .25);
+  border-top-color: var(--sur-cire);
+  border-radius: 50%;
+  animation: tourner .8s linear infinite;
+}
+body[data-occupe] .roue { display: block; }
+body[data-occupe] .roue + .icone { display: none; }
+@keyframes tourner { to { transform: rotate(1turn); } }
+
+.squelette { display: none; gap: 1.1rem; }
+body[data-occupe] .squelette:has(+ .poeme[hidden]) { display: grid; animation: paraitre .3s ease; }
+.squelette span { height: 1.35rem; border-radius: .4rem; background: var(--trait); opacity: .16; animation: respirer 1.1s ease-in-out infinite alternate; }
+.squelette span:nth-child(1) { width: 78%; }
+.squelette span:nth-child(2) { width: 92%; animation-delay: .15s; }
+.squelette span:nth-child(3) { width: 64%; animation-delay: .3s; }
+.squelette span:nth-child(4) { width: 85%; animation-delay: .45s; }
+@keyframes respirer { to { opacity: .42; } }
+.bouton:hover { background: #ffd35a; }
+.bouton:disabled { background: #a9bec5; cursor: progress; }
+.bouton-discret { background: var(--mer); color: var(--sur-mer); padding: 0 1rem; }
+.bouton-discret:hover { text-decoration: underline; }
+.bouton-contour { align-self: flex-start; min-height: 2.75rem; padding: 0 1.1rem; background: none; color: inherit; border: 1.5px solid var(--trait); }
+.bouton-contour:hover { border-color: var(--encre); }
+.lien { display: inline-flex; align-items: center; gap: .45rem; min-height: 2.75rem; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: .2em; white-space: nowrap; cursor: pointer; }
+
+fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+legend { padding: 0; }
+.longueurs label { position: relative; cursor: pointer; }
+.longueurs input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.longueurs span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  min-height: 2.9rem;
+  padding: 0 .5rem;
+  border: 1.5px solid var(--trait);
+  border-radius: .75rem;
+  background: var(--papier);
+  transition: background-color .25s ease, color .25s ease, border-color .25s ease;
+}
+.longueurs input:checked + span { background: var(--encre); border-color: var(--encre); color: var(--ciel); font-weight: 650; }
+.longueurs input:focus-visible + span { outline: 3px solid var(--encre); outline-offset: 3px; }
+
+.atelier, .texte { height: auto; min-height: 100svh; overflow: visible; justify-content: flex-start; padding-top: 6rem; padding-bottom: calc(var(--maree) + 2rem); }
+.atelier { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 2rem; }
+.saisie { display: flex; flex-direction: column; }
+.ligne-label { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-top: 1rem; }
+.ligne-label label, .longueurs legend { font-weight: 650; }
+textarea {
+  width: 100%;
+  padding: .85rem 1rem;
+  border: 1.5px solid var(--trait);
+  border-radius: .75rem;
+  background: var(--papier);
+  color: inherit;
+  font: inherit;
+  font-size: 1.1875rem;
+  line-height: 1.45;
+  resize: vertical;
+  transition: border-color .25s ease;
+}
+textarea::placeholder { color: var(--encre-douce); opacity: 1; }
+textarea[aria-invalid="true"] { border-color: var(--erreur); }
+.compteur, .aide { font-size: .9375rem; color: var(--encre-douce); }
+.compteur { margin-top: .4rem; font-variant-numeric: tabular-nums; }
+.erreur-champ { margin-top: .5rem; color: var(--erreur); font-weight: 550; }
+.longueurs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; margin-top: 1.25rem; }
+.longueurs legend { margin-bottom: .5rem; }
+.saisie .aide { margin-top: .6rem; }
+
+.feuille { display: flex; flex-direction: column; gap: 1.25rem; min-height: 9rem; scroll-margin: 1.5rem 0 calc(var(--maree) + 2.5rem); }
+.etat { color: var(--encre-douce); transition: opacity .2s ease; }
+.ligne-etat { display: flex; align-items: flex-start; gap: .5rem; color: var(--erreur); }
+.ligne-etat .icone { display: none; margin-top: .15em; }
+.feuille[data-etat="erreur"] .ligne-etat .icone { display: block; }
+.feuille[data-etat="erreur"] .etat { color: var(--erreur); font-weight: 550; }
+.poeme { font-family: var(--litteraire); font-size: clamp(1.5rem, 1.15rem + 1.4vw, 2.25rem); line-height: 1.4; overflow-wrap: anywhere; transition: opacity .35s ease; }
+body[data-occupe] .poeme { opacity: .3; }
+/* Un vers trop long se poursuit en retrait, comme dans un recueil imprime. */
+.poeme .ligne { display: block; padding-left: 1.2em; text-indent: -1.2em; }
+
+.texte > * { max-width: 65ch; }
+
+body[data-occupe] .mer { transform: translateY(calc(100svh - var(--maree) - 1.25rem)); }
+
+.sans-script { position: fixed; inset: auto 0 0; z-index: 4; padding: 1.5rem var(--marge); background: var(--papier); color: var(--encre); }
+
+@media (min-width: 56rem) {
+  .atelier { grid-template-columns: minmax(20rem, 5fr) 7fr; gap: clamp(2.5rem, 6vw, 6rem); padding-top: 7rem; }
+  .feuille { padding-top: 5.05rem; }
+}
+
+/* Assez de hauteur pour garder un vers visible au-dessus du bouton d'ecriture. */
+@media (min-height: 48rem) {
+  body:not([data-ecran="bienvenue"]), .ecran:not(#ecran-bienvenue) { --maree: 10rem; }
+  body:not([data-ecran="bienvenue"]) .vers-1 { opacity: 1; }
+}
+@media (max-height: 50rem) { .vers-3 { opacity: 0; } }
+
+/* Telephone couche ou fenetre tres basse : la mer se reduit a la zone des boutons. */
+@media (max-height: 34rem) {
+  body[data-ecran], .ecran, #ecran-bienvenue { --maree: 6.5rem; }
+  .vers { opacity: 0 !important; }
+  .actions { padding-bottom: calc(.75rem + env(safe-area-inset-bottom)); }
+}
+
+/* Tres petits telephones : le texte passe avant les icones de longueur. */
+@media (max-width: 22.5rem) {
+  .longueurs .icone { display: none; }
+  .actions { gap: .25rem; }
+  .bouton { min-width: 0; padding: 0 1.1rem; }
+  .bouton-discret { padding: 0 .5rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
