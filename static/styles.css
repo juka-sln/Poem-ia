@@ -171,3 +171,100 @@ body[data-chargement] .ecran { visibility: hidden; }
   color: var(--sur-mer);
 }
 .actions :focus-visible { outline-color: var(--sur-mer); }
+
+.bouton, .bouton-discret, .bouton-contour {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .6rem;
+  min-height: 3.25rem;
+  padding: 0 1.6rem;
+  border: 0;
+  border-radius: .75rem;
+  font: inherit;
+  font-weight: 650;
+  text-decoration: none;
+  flex: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform .15s ease-out, background-color .25s ease, border-color .25s ease;
+}
+.bouton:active, .bouton-discret:active, .bouton-contour:active { transform: scale(.97); }
+.bouton { background: var(--cire); color: var(--sur-cire); min-width: 11rem; }
+#annuler { animation: paraitre .3s ease; }
+
+/* Chargement : roue dans le bouton, et lignes a la place du futur poeme. */
+.roue {
+  display: none;
+  width: 1.15rem;
+  height: 1.15rem;
+  border: 2.5px solid rgb(12 42 52 / .25);
+  border-top-color: var(--sur-cire);
+  border-radius: 50%;
+  animation: tourner .8s linear infinite;
+}
+body[data-occupe] .roue { display: block; }
+body[data-occupe] .roue + .icone { display: none; }
+@keyframes tourner { to { transform: rotate(1turn); } }
+
+.squelette { display: none; gap: 1.1rem; }
+body[data-occupe] .squelette:has(+ .poeme[hidden]) { display: grid; animation: paraitre .3s ease; }
+.squelette span { height: 1.35rem; border-radius: .4rem; background: var(--trait); opacity: .16; animation: respirer 1.1s ease-in-out infinite alternate; }
+.squelette span:nth-child(1) { width: 78%; }
+.squelette span:nth-child(2) { width: 92%; animation-delay: .15s; }
+.squelette span:nth-child(3) { width: 64%; animation-delay: .3s; }
+.squelette span:nth-child(4) { width: 85%; animation-delay: .45s; }
+@keyframes respirer { to { opacity: .42; } }
+.bouton:hover { background: #ffd35a; }
+.bouton:disabled { background: #a9bec5; cursor: progress; }
+.bouton-discret { background: var(--mer); color: var(--sur-mer); padding: 0 1rem; }
+.bouton-discret:hover { text-decoration: underline; }
+.bouton-contour { align-self: flex-start; min-height: 2.75rem; padding: 0 1.1rem; background: none; color: inherit; border: 1.5px solid var(--trait); }
+.bouton-contour:hover { border-color: var(--encre); }
+.lien { display: inline-flex; align-items: center; gap: .45rem; min-height: 2.75rem; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: .2em; white-space: nowrap; cursor: pointer; }
+
+fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+legend { padding: 0; }
+.longueurs label { position: relative; cursor: pointer; }
+.longueurs input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.longueurs span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  min-height: 2.9rem;
+  padding: 0 .5rem;
+  border: 1.5px solid var(--trait);
+  border-radius: .75rem;
+  background: var(--papier);
+  transition: background-color .25s ease, color .25s ease, border-color .25s ease;
+}
+.longueurs input:checked + span { background: var(--encre); border-color: var(--encre); color: var(--ciel); font-weight: 650; }
+.longueurs input:focus-visible + span { outline: 3px solid var(--encre); outline-offset: 3px; }
+
+.atelier, .texte { height: auto; min-height: 100svh; overflow: visible; justify-content: flex-start; padding-top: 6rem; padding-bottom: calc(var(--maree) + 2rem); }
+.atelier { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 2rem; }
+.saisie { display: flex; flex-direction: column; }
+.ligne-label { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-top: 1rem; }
+.ligne-label label, .longueurs legend { font-weight: 650; }
+textarea {
+  width: 100%;
+  padding: .85rem 1rem;
+  border: 1.5px solid var(--trait);
+  border-radius: .75rem;
+  background: var(--papier);
+  color: inherit;
+  font: inherit;
+  font-size: 1.1875rem;
+  line-height: 1.45;
+  resize: vertical;
+  transition: border-color .25s ease;
+}
+textarea::placeholder { color: var(--encre-douce); opacity: 1; }
+textarea[aria-invalid="true"] { border-color: var(--erreur); }
+.compteur, .aide { font-size: .9375rem; color: var(--encre-douce); }
+.compteur { margin-top: .4rem; font-variant-numeric: tabular-nums; }
+.erreur-champ { margin-top: .5rem; color: var(--erreur); font-weight: 550; }
+.longueurs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; margin-top: 1.25rem; }
+.longueurs legend { margin-bottom: .5rem; }
+.saisie .aide { margin-top: .6rem; }
