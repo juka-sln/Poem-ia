@@ -113,7 +113,7 @@ Le tier CPU Basic de HF Spaces offre 16 Go, soit une marge d'un facteur 25.
 ## CI/CD
 
 Le workflow `.github/workflows/ci-cd.yml` se declenche sur `push` et
-`pull_request` vers `main` :
+`pull_request` vers `main` et `develop` :
 
 1. **`tests`** — installe les dependances, verifie qu'**aucun paquet `nvidia-*`**
    n'est present, lance `pytest`, puis publie la decomposition de l'empreinte
@@ -123,25 +123,25 @@ Le workflow `.github/workflows/ci-cd.yml` se declenche sur `push` et
    appelle `/health` puis `/generate`. Valide la forme shell du `CMD` et le
    fonctionnement bout en bout avant tout deploiement.
 3. **`deploy`** — sur `main` uniquement, apres succes des deux precedents :
-   pousse le depot vers le Space Hugging Face, puis attend que le Space
-   repasse a l'etat `RUNNING`.
+   demande au VPS de deployer ce commit avec `deploy/deploy.sh`. Le script
+   construit l'image, attend que l'application soit prete, genere un poeme, et
+   remet la version precedente en cas d'echec.
 
 ### Configuration requise
 
-Un seul secret cote GitHub : **Settings → Secrets and variables → Actions**,
-secret `HF_TOKEN` contenant un token Hugging Face avec le droit **write**.
+Trois secrets GitHub : **Settings → Secrets and variables → Actions**.
 
-La cible du deploiement est lue dans la variable `HF_SPACE` (meme page, onglet
-*Variables*) et vaut `teamya/Poemia` par defaut.
+| Secret | Contenu |
+|---|---|
+| `DEPLOY_SSH_KEY` | Cle privee SSH reservee au deploiement |
+| `DEPLOY_KNOWN_HOSTS` | Empreinte SSH du serveur |
+| `DEPLOY_TARGET` | Utilisateur et adresse, au format `utilisateur@serveur` |
 
-Sans le secret, la CI reste verte et le job `deploy` emet un avertissement.
+Cote serveur, la cle est limitee a une seule commande (`command=` et `restrict`
+dans `authorized_keys`) : elle ne peut que deployer un commit deja dans `main`.
+`docker-compose.yml` et `deploy/deploy.sh` ne sont pas mis a jour par la CI.
 
-### Variable d'environnement optionnelle
-
-`HF_TOKEN` — le modele `LeVraiRon/POMY` etant public, le Space n'a **pas
-besoin** de token pour le telecharger. Le token n'est necessaire qu'a la CI,
-pour pousser vers le Space. A definir dans les secrets GitHub, jamais dans
-le depot.
+Sans ces secrets, la CI reste verte et le job `deploy` emet un avertissement.
 
 ## Developpement local
 

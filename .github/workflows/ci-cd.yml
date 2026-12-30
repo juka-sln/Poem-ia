@@ -4,12 +4,16 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    branches: [main, develop]
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 concurrency:
   group: ci-cd-${{ github.ref }}
-  cancel-in-progress: true
+  # Un deploiement commence ne doit jamais etre interrompu.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   tests:
@@ -99,55 +103,27 @@ jobs:
         run: docker logs poemia || true
 
   deploy:
-    name: Deploiement Hugging Face Space
+    name: Deploiement sur le VPS
     needs: [tests, image]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Pousser vers le Space
-        id: push
+      # La cle ne peut lancer que deploy/deploy.sh, installe sur le serveur.
+      - name: Deployer ce commit
         env:
-          HF_TOKEN: ${{ secrets.HF_TOKEN }}
-          HF_SPACE: ${{ vars.HF_SPACE || 'teamya/Poemia' }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_TARGET: ${{ secrets.DEPLOY_TARGET }}
         run: |
-          if [ -z "$HF_TOKEN" ]; then
-            echo "::warning::Secret HF_TOKEN absent : deploiement ignore. Voir le README."
-            echo "pousse=false" >> "$GITHUB_OUTPUT"
+          if [ -z "$DEPLOY_SSH_KEY" ] || [ -z "$DEPLOY_KNOWN_HOSTS" ] || [ -z "$DEPLOY_TARGET" ]; then
+            echo "::warning::Secrets DEPLOY_* absents : deploiement ignore. Voir le README."
             exit 0
           fi
-          git config user.email "ci@github"
-          git config user.name "GitHub Actions"
-          # Le token passe par un en-tete et non par l'URL, pour qu'il
-          # n'apparaisse jamais dans un message d'erreur de git.
-          entete=$(printf 'user:%s' "$HF_TOKEN" | base64 -w0)
-          git -c http.extraheader="Authorization: Basic ${entete}" \
-              push --force "https://huggingface.co/spaces/${HF_SPACE}" HEAD:main
-          echo "pousse=true" >> "$GITHUB_OUTPUT"
-          echo "Pousse vers https://huggingface.co/spaces/${HF_SPACE}"
-
-      - name: Attente du build du Space
-        if: steps.push.outputs.pousse == 'true'
-        env:
-          HF_SPACE: ${{ vars.HF_SPACE || 'teamya/Poemia' }}
-        run: |
-          for i in $(seq 1 60); do
-            etat=$(curl -s --max-time 20 "https://huggingface.co/api/spaces/${HF_SPACE}" \
-                   | python3 -c "import json,sys; print(json.load(sys.stdin).get('runtime',{}).get('stage','INCONNU'))" 2>/dev/null || echo INCONNU)
-            echo "tentative ${i}/60 -> ${etat}"
-            case "$etat" in
-              RUNNING)
-                echo "Space en ligne : https://huggingface.co/spaces/${HF_SPACE}"
-                exit 0 ;;
-              BUILD_ERROR|RUNTIME_ERROR|CONFIG_ERROR)
-                echo "::error::Le Space est en erreur (${etat})."
-                exit 1 ;;
-            esac
-            sleep 20
-          done
-          echo "::error::Le Space n'a pas atteint l'etat RUNNING dans le delai imparti."
-          exit 1
+          umask 077
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$RUNNER_TEMP/cle"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$RUNNER_TEMP/known_hosts"
+          ssh -i "$RUNNER_TEMP/cle" -o IdentitiesOnly=yes -o BatchMode=yes \
+              -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" \
+              -o ConnectTimeout=20 -o ServerAliveInterval=30 \
+              "$DEPLOY_TARGET" "$GITHUB_SHA"
