@@ -44,7 +44,8 @@ Le modèle est téléchargé depuis Hugging Face au démarrage du conteneur, dan
 | `Dockerfile` | Image, exécutée par un utilisateur non root |
 | `docker-compose.yml` | Déploiement sur le VPS, limites et healthcheck |
 | `deploy/nginx-poemia.conf` | Modèle de vhost nginx, avec un domaine d'exemple |
-| `.github/workflows/ci-cd.yml` | Tests, image Docker, envoi vers un Space |
+| `.github/workflows/ci-cd.yml` | Tests, image Docker, déploiement sur le VPS |
+| `deploy/deploy.sh` | Déploiement d'un commit, avec retour arrière automatique |
 | `tests/test_api.py` | 16 tests de l'API et de l'interface |
 | `scripts/empreinte.py` | Mesure de la mémoire utilisée |
 | `docs/architecture.svg`, `.png` | Schéma du pipeline : source et export |
@@ -177,15 +178,15 @@ temps. Vérifier d'abord que Hugging Face est joignable.
 
 ### Mettre à jour
 
-Le déploiement sur le VPS est manuel : la CI n'y touche pas.
+Chaque fusion dans `main` est déployée par la CI, une fois les tests réussis. Pour déployer
+un commit de `main` à la main, sur le serveur :
 
 ```bash
-docker tag poemia:latest poemia:previous
-rm -rf /opt/poemia.previous && cp -a /opt/poemia /opt/poemia.previous
-# copier les fichiers modifiés dans /opt/poemia
-docker compose up -d --build
-curl http://127.0.0.1:8097/health
+poemia-deploy <SHA complet du commit>
 ```
+
+`docker-compose.yml` et le script lui-même ne sont pas mis à jour par la CI : les copier à
+la main s'ils changent.
 
 ### Revenir en arrière
 
@@ -194,8 +195,8 @@ docker tag poemia:previous poemia:latest
 docker compose up -d --no-build
 ```
 
-Remettre aussi les fichiers de `/opt/poemia.previous` dans `/opt/poemia`, sinon la prochaine
-construction reprendra la version fautive.
+Annuler ensuite le commit fautif dans `main`, sinon le prochain déploiement le remettra en
+ligne.
 
 ## Dépannage
 
@@ -250,8 +251,6 @@ La décomposition de la mémoire figure dans le [README](../README.md#empreinte-
   installer des bibliothèques plus récentes.
 - La dérive des données n'est pas mesurée et aucune alerte n'est envoyée en cas de panne.
 - L'origine du corpus et la licence du modèle ne sont pas documentées.
-- Si le secret `HF_TOKEN` est ajouté alors que le Space est en pause, le job `deploy`
-  attend 20 minutes puis échoue : il ne reconnaît pas l'état `PAUSED`.
 
 ## Livrables du cours
 
