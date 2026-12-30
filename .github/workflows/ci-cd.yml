@@ -108,6 +108,8 @@ jobs:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    # GitHub ne donne les secrets de cet environnement qu'a la branche main.
+    environment: production
     steps:
       # La cle ne peut lancer que deploy/deploy.sh, installe sur le serveur.
       - name: Deployer ce commit

@@ -13,6 +13,7 @@ readonly DEPOT=https://github.com/juka-sln/Poem-ia.git
 readonly APP_DIR=/opt/poemia
 readonly URL=http://127.0.0.1:8097
 readonly ATTENTE_DEMARRAGE_S=300
+readonly JOURNAL=/var/log/poemia-deploy.log
 
 log() { printf '%s %s\n' "$(date -u +%FT%TZ)" "$*"; }
 echouer() { log "ERREUR : $*"; exit 1; }
@@ -22,6 +23,11 @@ sha="${1:-}"
 
 exec 9>/run/lock/poemia-deploy.lock
 flock -n 9 || echouer "un deploiement est deja en cours"
+
+# Une coupure reseau ne doit pas arreter un deploiement a mi-chemin : le script
+# continue sans son client, et le journal garde la trace.
+trap '' HUP PIPE
+exec > >(exec tee -p -a "$JOURNAL") 2>&1
 
 travail="$(mktemp -d)"
 trap 'rm -rf "$travail"' EXIT
