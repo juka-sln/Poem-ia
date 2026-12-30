@@ -268,3 +268,51 @@ textarea[aria-invalid="true"] { border-color: var(--erreur); }
 .longueurs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; margin-top: 1.25rem; }
 .longueurs legend { margin-bottom: .5rem; }
 .saisie .aide { margin-top: .6rem; }
+
+.feuille { display: flex; flex-direction: column; gap: 1.25rem; min-height: 9rem; scroll-margin: 1.5rem 0 calc(var(--maree) + 2.5rem); }
+.etat { color: var(--encre-douce); transition: opacity .2s ease; }
+.ligne-etat { display: flex; align-items: flex-start; gap: .5rem; color: var(--erreur); }
+.ligne-etat .icone { display: none; margin-top: .15em; }
+.feuille[data-etat="erreur"] .ligne-etat .icone { display: block; }
+.feuille[data-etat="erreur"] .etat { color: var(--erreur); font-weight: 550; }
+.poeme { font-family: var(--litteraire); font-size: clamp(1.5rem, 1.15rem + 1.4vw, 2.25rem); line-height: 1.4; overflow-wrap: anywhere; transition: opacity .35s ease; }
+body[data-occupe] .poeme { opacity: .3; }
+/* Un vers trop long se poursuit en retrait, comme dans un recueil imprime. */
+.poeme .ligne { display: block; padding-left: 1.2em; text-indent: -1.2em; }
+
+.texte > * { max-width: 65ch; }
+
+body[data-occupe] .mer { transform: translateY(calc(100svh - var(--maree) - 1.25rem)); }
+
+.sans-script { position: fixed; inset: auto 0 0; z-index: 4; padding: 1.5rem var(--marge); background: var(--papier); color: var(--encre); }
+
+@media (min-width: 56rem) {
+  .atelier { grid-template-columns: minmax(20rem, 5fr) 7fr; gap: clamp(2.5rem, 6vw, 6rem); padding-top: 7rem; }
+  .feuille { padding-top: 5.05rem; }
+}
+
+/* Assez de hauteur pour garder un vers visible au-dessus du bouton d'ecriture. */
+@media (min-height: 48rem) {
+  body:not([data-ecran="bienvenue"]), .ecran:not(#ecran-bienvenue) { --maree: 10rem; }
+  body:not([data-ecran="bienvenue"]) .vers-1 { opacity: 1; }
+}
+@media (max-height: 50rem) { .vers-3 { opacity: 0; } }
+
+/* Telephone couche ou fenetre tres basse : la mer se reduit a la zone des boutons. */
+@media (max-height: 34rem) {
+  body[data-ecran], .ecran, #ecran-bienvenue { --maree: 6.5rem; }
+  .vers { opacity: 0 !important; }
+  .actions { padding-bottom: calc(.75rem + env(safe-area-inset-bottom)); }
+}
+
+/* Tres petits telephones : le texte passe avant les icones de longueur. */
+@media (max-width: 22.5rem) {
+  .longueurs .icone { display: none; }
+  .actions { gap: .25rem; }
+  .bouton { min-width: 0; padding: 0 1.1rem; }
+  .bouton-discret { padding: 0 .5rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
